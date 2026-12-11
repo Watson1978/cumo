@@ -4044,8 +4044,8 @@ class NArrayTest < Test::Unit::TestCase
     assert_raise(RangeError) { Cumo::DFloat.new(2, (1 << 60) - 1)[0..1, 0..1] }
     # past what an ssize_t holds, 2**64 came back as 0
     assert_raise(RangeError) { Cumo::DFloat.new(2, 1 << 61)[0..1, 0] }
-    # and the diagonal's two strides, both past it, summed to -2
-    assert_raise(RangeError) { Cumo::DFloat.new(2, 2, 1 << 60).diagonal }
+    # and so is a diagonal over two strides past it, while the axis left fits
+    assert_raise(RangeError) { Cumo::DFloat.new(2, 2, 1 << 60).diagonal(0, [0, 1]) }
     # the field holds 2**62 - 1 and, reversed, -2**62
     assert_equal([2, 1], Cumo::Int8.new(2, (1 << 62) - 1)[0..1, 0..0].shape)
     assert_equal([2, 1 << 62], huge.reverse(0).shape)
