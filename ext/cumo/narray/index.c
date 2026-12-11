@@ -450,6 +450,11 @@ cumo_na_parse_range(VALUE range, ssize_t step, int orig_dim, ssize_t size, cumo_
         rb_raise(rb_eRangeError, "%"PRIsVALUE" is out of range for size=%"SZF"d",
                  rb_inspect(range), size);
     }
+    // Every step selects the same one element or none, and scaled into a
+    // stride a large one would not fit, so the view would be refused.
+    if (n <= 1) {
+        step = (step > 0) ? 1 : -1;
+    }
     cumo_na_index_set_step(q,orig_dim,n,beg,step);
 }
 
@@ -630,7 +635,7 @@ cumo_na_get_strides_nadata(const cumo_narray_data_t *na, ssize_t *strides, ssize
     if (i >= 0) {
         strides[i] = elmsz;
         for (; i>0; i--) {
-            strides[i-1] = strides[i] * na->base.shape[i];
+            strides[i-1] = cumo_na_stride_mul(strides[i], (ssize_t)na->base.shape[i]);
         }
     }
 }
@@ -694,7 +699,7 @@ cumo_na_index_aref_nadata(cumo_narray_data_t *na1, cumo_narray_view_t *na2,
             beg  = q[i].beg;
             step = q[i].step;
             na2->offset += stride1*beg;
-            CUMO_SDX_SET_STRIDE(na2->stridx[j], stride1*step);
+            CUMO_SDX_SET_STRIDE(na2->stridx[j], cumo_na_stride_mul(stride1, step));
         }
         j++;
         total *= size;
@@ -805,7 +810,7 @@ cumo_na_index_aref_naview(cumo_narray_view_t *na1, cumo_narray_view_t *na2,
             ssize_t step = q[i].step;
             ssize_t stride1 = CUMO_SDX_GET_STRIDE(sdx1);
             na2->offset += stride1*beg;
-            CUMO_SDX_SET_STRIDE(na2->stridx[j], stride1*step);
+            CUMO_SDX_SET_STRIDE(na2->stridx[j], cumo_na_stride_mul(stride1, step));
         }
 
         j++;

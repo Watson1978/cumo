@@ -564,7 +564,7 @@ cumo_na_reshape_bang(int argc, VALUE *argv, VALUE self)
         stride = cumo_na_element_stride(self);
         for (i=argc; i--;) {
             CUMO_SDX_SET_STRIDE(stridx[i],stride);
-            stride *= shape[i];
+            stride = cumo_na_stride_mul(stride, (ssize_t)shape[i]);
         }
         if (stridx != na2->stridx) {
             xfree(na2->stridx);
@@ -680,7 +680,7 @@ cumo_na_flatten_dim(VALUE self, int sd)
         stride = cumo_na_element_stride(self);
         for (i=sd+1; i--; ) {
             CUMO_SDX_SET_STRIDE(na2->stridx[i],stride);
-            stride *= shape[i];
+            stride = cumo_na_stride_mul(stride, (ssize_t)shape[i]);
         }
         na2->offset = 0;
         na2->data = self;
@@ -916,9 +916,9 @@ cumo_na_diagonal(int argc, VALUE *argv, VALUE self)
             } else {
                 CUMO_SDX_SET_STRIDE(na2->stridx[--k],stride);
             }
-            stride *= na->shape[i];
+            stride = cumo_na_stride_mul(stride, (ssize_t)na->shape[i]);
         }
-        CUMO_SDX_SET_STRIDE(na2->stridx[nd-2],stride0+stride1);
+        CUMO_SDX_SET_STRIDE(na2->stridx[nd-2],cumo_na_stride_add(stride0,stride1));
         break;
 
     case CUMO_NARRAY_VIEW_T:

@@ -4015,18 +4015,11 @@ class NArrayTest < Test::Unit::TestCase
       a.marshal_load([1, [1023], 0, ([0.0] * 1023).pack("d*")])
       v.to_a
     RUBY
-    # a view that starts before its base
-    assert_child_raises("this view was made when its base was larger and no longer fits in it", <<~RUBY)
-      b = Cumo::DFloat.new(2, (1 << 60) - 1)
-      u = b[0..1, 0..1].flatten[2..2]
-      b.marshal_load([1, [1], 0, [1.0].pack("d")])
-      u.to_a
-    RUBY
     # an offset past SSIZE_MAX, which a signed cast turns negative
     assert_child_raises("this view was made when its base was larger and no longer fits in it", <<~RUBY)
-      b = Cumo::DFloat.new(2, (1 << 61) - 1)
-      v = b[1, [1, 2]]
-      b.send(:initialize_copy, Cumo::DFloat[10.0, 20.0])
+      b = Cumo::Int8.new(3, 3, (1 << 60) + 1)
+      v = b[2, 2, [1, 2]]
+      b.send(:initialize_copy, Cumo::Int8[10, 20])
       v.to_a
     RUBY
     # (n - 1) * stride is exactly 2**64 here, so only the multiplication's own
@@ -4037,13 +4030,31 @@ class NArrayTest < Test::Unit::TestCase
       b.send(:initialize_copy, Cumo::Int32[7])
       v.to_a
     RUBY
-    # a stride too large for its field
-    assert_child_raises("this view was made when its base was larger and no longer fits in it", <<~RUBY)
-      b = Cumo::Int8.new(2, 1 << 62)
-      v = b[0..1, 0..0]
-      b.marshal_load([1, [1], 0, [1].pack("c")])
-      v.to_a
-    RUBY
+  end
+
+  test "a view whose stride does not fit is refused rather than wrapped" do
+    # a stride gives one bit to the flag beside it, so 2**62 came back as -2**62
+    huge = Cumo::Int8.new(2, 1 << 62)
+    assert_raise(RangeError) { huge[0..1, 0..0] }
+    assert_raise(RangeError) { huge.transpose }
+    assert_raise(RangeError) { huge.reverse(1) }
+    assert_raise(RangeError) { huge.diagonal }
+    assert_raise(RangeError) { Cumo::Bit.new(2, 1 << 62)[0..1, 0] }
+    # 2**63 - 8 came back as -8, so this view started before its base
+    assert_raise(RangeError) { Cumo::DFloat.new(2, (1 << 60) - 1)[0..1, 0..1] }
+    # past what an ssize_t holds, 2**64 came back as 0
+    assert_raise(RangeError) { Cumo::DFloat.new(2, 1 << 61)[0..1, 0] }
+    # and the diagonal's two strides, both past it, summed to -2
+    assert_raise(RangeError) { Cumo::DFloat.new(2, 2, 1 << 60).diagonal }
+    # the field holds 2**62 - 1 and, reversed, -2**62
+    assert_equal([2, 1], Cumo::Int8.new(2, (1 << 62) - 1)[0..1, 0..0].shape)
+    assert_equal([2, 1 << 62], huge.reverse(0).shape)
+
+    # a step that selects one element is the same as a step of 1
+    a = Cumo::Int8.new(10).seq
+    assert_equal([0], a[(0..) % (2**62)].to_a)
+    assert_equal([9], a[(9..0) % -(2**62)].to_a)
+    assert_equal([[0, 1, 2]], Cumo::DFloat.new(2, 3).seq[(0..) % (2**60), true].to_a)
   end
 
   test "a flattened reversed view still reads a base shrunk to what it reaches" do

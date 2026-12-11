@@ -105,7 +105,7 @@ cumo_na_make_view_struct(VALUE self, VALUE dtype, VALUE offset)
         stride = cumo_na_dtype_element_stride(klass);
         for (j=ndim,k=nt->ndim; k; ) {
             CUMO_SDX_SET_STRIDE(stridx[--j],stride);
-            stride *= nt->shape[--k];
+            stride = cumo_na_stride_mul(stride, (ssize_t)nt->shape[--k]);
         }
     } else {
         ndim = na->ndim;
@@ -134,7 +134,7 @@ cumo_na_make_view_struct(VALUE self, VALUE dtype, VALUE offset)
         stride = cumo_na_element_stride(self);
         for (j=na->ndim; j--;) {
             CUMO_SDX_SET_STRIDE(na2->stridx[j], stride);
-            stride *= na->shape[j];
+            stride = cumo_na_stride_mul(stride, (ssize_t)na->shape[j]);
         }
         na2->offset = 0;
         na2->data = self;
@@ -357,7 +357,7 @@ nstruct_add_type(VALUE type, int argc, VALUE *argv, VALUE nst)
     stride = cumo_na_dtype_element_stride(rb_obj_class(type));
     for (j=ndim; j--; ) {
         CUMO_SDX_SET_STRIDE(nt->stridx[j], stride);
-        stride *= shape[j];
+        stride = cumo_na_stride_mul(stride, (ssize_t)shape[j]);
     }
 
     ofs  = rb_iv_get(nst, "__offset__");

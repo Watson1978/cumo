@@ -895,7 +895,7 @@ cumo_na_free_data_ptr(VALUE self, void *ptr, size_t byte_size)
 //
 // A view that would also reach before the start of its base, or whose reach
 // does not fit, is given SIZE_MAX so that no base holds it. A valid view never
-// starts below 0, but a stride too large for its field wraps to a negative one.
+// starts below 0, and the check only keeps a view built wrong from reaching out.
 static size_t
 cumo_na_view_reach_end(cumo_narray_view_t *nv, size_t unit)
 {
@@ -1736,7 +1736,8 @@ cumo_na_set_newaxis_strides(cumo_narray_view_t *na2, const int *newaxis,
         j = newaxis[i];
         if (j+1 < ndim && CUMO_SDX_IS_STRIDE(na2->stridx[j+1])) {
             CUMO_SDX_SET_STRIDE(na2->stridx[j],
-                    CUMO_SDX_GET_STRIDE(na2->stridx[j+1]) * (ssize_t)na2->base.shape[j+1]);
+                    cumo_na_stride_mul(CUMO_SDX_GET_STRIDE(na2->stridx[j+1]),
+                                       (ssize_t)na2->base.shape[j+1]));
         }
     }
 }
@@ -1822,7 +1823,7 @@ cumo_na_make_view(VALUE self)
         stride = cumo_na_element_stride(self);
         for (i=nd; i--;) {
             CUMO_SDX_SET_STRIDE(na2->stridx[i],stride);
-            stride *= na->shape[i];
+            stride = cumo_na_stride_mul(stride, (ssize_t)na->shape[i]);
         }
         na2->offset = 0;
         na2->data = self;
@@ -1987,7 +1988,7 @@ cumo_na_reverse(int argc, VALUE *argv, VALUE self)
                 sign = 1;
             }
             CUMO_SDX_SET_STRIDE(na2->stridx[i],stride*sign);
-            stride *= na->shape[i];
+            stride = cumo_na_stride_mul(stride, (ssize_t)na->shape[i]);
         }
         na2->offset = offset;
         na2->data = self;

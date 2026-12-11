@@ -347,7 +347,44 @@ _cumo_na_get_narray_t(VALUE obj, unsigned char cumo_na_type)
 #define CUMO_SDX_GET_STRIDE(x) ((x).stride>>1)
 #define CUMO_SDX_GET_INDEX(x)  ((x).index)
 
-#define CUMO_SDX_SET_STRIDE(x,s) ((x).stride=((s)<<1)|0x1)
+// A stride shares its word with the bit that tells it from an index list, so
+// it holds one bit less than an ssize_t. One that does not fit would be stored
+// as a different number, so it is refused instead.
+#define CUMO_SDX_STRIDE_MAX (SSIZE_MAX >> 1)
+#define CUMO_SDX_STRIDE_MIN (-CUMO_SDX_STRIDE_MAX - 1)
+
+static inline ssize_t
+cumo_sdx_stride_word(ssize_t s)
+{
+    if (s > CUMO_SDX_STRIDE_MAX || s < CUMO_SDX_STRIDE_MIN) {
+        rb_raise(rb_eRangeError, "stride of a view is too large");
+    }
+    return (ssize_t)(((size_t)s << 1) | 0x1);
+}
+
+// Strides computed from a shape. Past what an ssize_t holds they stop at its
+// limit rather than wrap, and a limit is a stride the word above refuses.
+static inline ssize_t
+cumo_na_stride_mul(ssize_t s, ssize_t n)
+{
+    ssize_t r;
+    if (__builtin_mul_overflow(s, n, &r)) {
+        return ((s < 0) != (n < 0)) ? -SSIZE_MAX - 1 : SSIZE_MAX;
+    }
+    return r;
+}
+
+static inline ssize_t
+cumo_na_stride_add(ssize_t a, ssize_t b)
+{
+    ssize_t r;
+    if (__builtin_add_overflow(a, b, &r)) {
+        return (a < 0) ? -SSIZE_MAX - 1 : SSIZE_MAX;
+    }
+    return r;
+}
+
+#define CUMO_SDX_SET_STRIDE(x,s) ((x).stride=cumo_sdx_stride_word(s))
 #define CUMO_SDX_SET_INDEX(x,idx) ((x).index=idx)
 
 #define CUMO_RNARRAY(val)            ((cumo_narray_t*)DATA_PTR(val))
